@@ -1,7 +1,7 @@
 # Автоматический деплой GitHub → VPS
 
 Рабочий сайт: **https://ioo.megaev.ru**. Репозиторий:
-`KAMegaev/tko-ioo`, ветка `main`, VPS `185.200.179.49`.
+`KAMegaev/tko-ioo`, ветка `main`, VPS `45.32.102.241`.
 
 При каждом push в `main` workflow **«Тесты и деплой на VPS»**:
 
@@ -11,10 +11,11 @@
 4. Обновляет `/opt/tko-ioo` и перезапускает только `tko-ioo.service`.
 5. Проверяет локальный `/healthz`; при ошибке запуска возвращает предыдущий
    коммит и повторно запускает службу. Workflow в этом случае завершается ошибкой.
-6. Проверяет HTTPS и серверный режим сайта с GitHub Actions.
+6. Проверяет HTTPS и серверный режим сайта с GitHub Actions по новому IP через
+   `--resolve`, независимо от обновления DNS.
 
 Push в другие ветки и pull request запускают только тесты. Ручной запуск
-workflow тоже доступен; для деплоя выбрать `main`. Пока SSH Secrets не добавлены,
+workflow тоже доступен; для деплоя выбрать `main`. Пока SSH Secret не добавлен,
 job деплоя пропускается с пояснением в Summary — это не успешная публикация.
 
 ## 1. Однократно подготовить VPS
@@ -40,7 +41,7 @@ PTY, перенаправления портов и запуска произв�
 использует тот же ключ. Никакие ключи не печатаются автоматически. Скрипт выведет
 команду для просмотра приватной части и публичную строку идентификации сервера.
 
-## 2. Добавить два секрета в GitHub
+## 2. Добавить приватный SSH-ключ в GitHub
 
 Открыть:
 
@@ -51,16 +52,18 @@ https://github.com/KAMegaev/tko-ioo/settings/secrets/actions
 | Name | Secret |
 | --- | --- |
 | `VPS_SSH_KEY` | Полный вывод `cat /root/.ssh/tko-github-actions`, включая строки `BEGIN OPENSSH PRIVATE KEY` и `END OPENSSH PRIVATE KEY` |
-| `VPS_KNOWN_HOSTS` | Полная строка `185.200.179.49 ssh-ed25519 …`, которую напечатал скрипт настройки |
 
-Секреты сохранять как **Repository secrets**, не Environment secrets:
+Ключ сохранять как **Repository secret**, не Environment secret:
 job готовности проверяет их до входа в окружение `production`.
 Ключи в чат, коммиты или Issues не отправлять.
 
 `VPS_SSH_KEY` — SSH-ключ для доставки кода, **не OpenAI API key**.
 Ключ OpenAI остаётся в `/etc/tko-ioo.env` и в GitHub не передаётся.
-Строка `VPS_KNOWN_HOSTS` сверяется строго; `StrictHostKeyChecking=no`
-и получение ключа сервера непроверенным `ssh-keyscan` не используются.
+Публичные SSH host keys закреплены в [known_hosts](known_hosts). После первичной
+установки сверить выведенную скриптом строку с записью для `45.32.102.241` в этом
+файле. Проверка `StrictHostKeyChecking=yes` остаётся обязательной. При переносе
+существующего сервера ключ клиента из GitHub сохраняется, а публичный host key
+назначения добавляется в файл через доверенную SSH-сессию или консоль провайдера.
 
 ## 3. Запустить первый деплой
 
@@ -69,8 +72,8 @@ job готовности проверяет их до входа в окруже
 https://github.com/KAMegaev/tko-ioo/actions/workflows/tests.yml
 
 Выбрать **Run workflow → Branch: main → Run workflow**. Дождаться зелёного
-job **«Деплой на ioo.megaev.ru»**. Если job пропущен, сначала проверить оба
-Repository secrets. После этого новые изменения в `main` доставляются автоматически.
+job **«Деплой на ioo.megaev.ru»**. Если job пропущен, сначала проверить
+Repository secret `VPS_SSH_KEY`. После этого новые изменения в `main` доставляются автоматически.
 
 Обновление выполняется без `npm install` на VPS: backend не имеет production
 npm-зависимостей. При перезапуске возможен перерыв в доступности. Текущий запрос
@@ -114,5 +117,5 @@ sudo -u tko-deploy git -C /opt/tko-ioo status --short
 в этой копии выполнять через `sudo -u tko-deploy`. Не добавлять глобальный
 `safe.directory=*`. Для повторного деплоя использовать workflow: он запускает тесты и передаёт
 именно проверенный SHA. При изменении SSH host key после переустановки VPS
-обновить `VPS_KNOWN_HOSTS` из `/etc/ssh/ssh_host_ed25519_key.pub` через доверенную
-консоль FirstVDS или ранее проверенную SSH-сессию.
+обновить `server/deploy/known_hosts` из `/etc/ssh/ssh_host_ed25519_key.pub` через
+доверенную консоль провайдера или ранее проверенную SSH-сессию.

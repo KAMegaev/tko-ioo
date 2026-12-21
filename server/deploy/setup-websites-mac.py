@@ -92,7 +92,7 @@ def main():
     if len(parts) < 2 or parts[0] != "ssh-ed25519":
         raise SystemExit("Не найден публичный ED25519 host key нового сервера.")
     print("\nГОТОВО К ПЕРЕКЛЮЧЕНИЮ DNS. Три сайта и OpenAI проверены. DNS не менялся.")
-    print("VPS_KNOWN_HOSTS для обоих репозиториев (публичные строки):")
+    print("Публичные строки для server/deploy/known_hosts обоих репозиториев:")
     print(report["old_known_host"])
     print(copy.TARGET + " " + " ".join(parts[:2]))
 

@@ -34,12 +34,11 @@ jobs:
         id: config
         env:
           VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
-          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
         run: |
-          if [[ -z "$VPS_SSH_KEY" || -z "$VPS_KNOWN_HOSTS" ]]; then
+          if [[ -z "$VPS_SSH_KEY" ]]; then
             echo 'ready=false' >> "$GITHUB_OUTPUT"
-            echo '::notice::Добавьте VPS_SSH_KEY и VPS_KNOWN_HOSTS в Secrets репозитория, затем запустите workflow вручную.'
-            echo 'Деплой ещё не настроен: нужны Secrets VPS_SSH_KEY и VPS_KNOWN_HOSTS. Инструкция: server/deploy/README.md' >> "$GITHUB_STEP_SUMMARY"
+            echo '::notice::Добавьте VPS_SSH_KEY в Secrets репозитория, затем запустите workflow вручную.'
+            echo 'Деплой ещё не настроен: нужен Secret VPS_SSH_KEY. Инструкция: server/deploy/README.md' >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           echo 'ready=true' >> "$GITHUB_OUTPUT"
@@ -57,17 +56,17 @@ jobs:
       name: production
       url: https://ioo.megaev.ru
     steps:
+      - uses: actions/checkout@v4
       - name: Подключиться к VPS и обновить проверенный коммит
         env:
           VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
-          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
         run: |
           set -euo pipefail
           umask 077
           ssh_dir=$(mktemp -d "$RUNNER_TEMP/tko-ssh.XXXXXX")
           trap 'rm -rf -- "$ssh_dir"' EXIT
           printf '%s\n' "$VPS_SSH_KEY" > "$ssh_dir/key"
-          printf '%s\n' "$VPS_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
+          install -m 600 server/deploy/known_hosts "$ssh_dir/known_hosts"
           ssh-keygen -y -P '' -f "$ssh_dir/key" > /dev/null
           printf '%s\n' "$GITHUB_SHA" | ssh -T \
             -i "$ssh_dir/key" \
@@ -78,11 +77,11 @@ jobs:
             -o ConnectTimeout=20 \
             -o ServerAliveInterval=15 \
             -o ServerAliveCountMax=30 \
-            tko-deploy@185.200.179.49
+            tko-deploy@45.32.102.241
 
       - name: Проверить HTTPS после деплоя
         run: |
           set -euo pipefail
-          test "$(curl --fail --silent --show-error --max-time 30 https://ioo.megaev.ru/healthz)" = '{"status":"ok"}'
-          curl --fail --silent --show-error --max-time 30 https://ioo.megaev.ru/js/runtime-config.js | grep -q 'serverMode.*true'
+          test "$(curl --fail --silent --show-error --noproxy '*' --resolve ioo.megaev.ru:443:45.32.102.241 --max-time 30 https://ioo.megaev.ru/healthz)" = '{"status":"ok"}'
+          curl --fail --silent --show-error --noproxy '*' --resolve ioo.megaev.ru:443:45.32.102.241 --max-time 30 https://ioo.megaev.ru/js/runtime-config.js | grep -q 'serverMode.*true'
           echo "Опубликован коммит $GITHUB_SHA: https://ioo.megaev.ru" >> "$GITHUB_STEP_SUMMARY"

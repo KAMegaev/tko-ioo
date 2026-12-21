@@ -57,5 +57,5 @@ sudo -u tko-deploy git -C "$APP_DIR" config core.hooksPath /dev/null
 
 printf '\nНастройка завершена. В GitHub → Settings → Secrets and variables → Actions добавьте:\n'
 printf '\nVPS_SSH_KEY — полный вывод команды (не отправлять в чат):\ncat %s\n' "$KEY"
-printf '\nVPS_KNOWN_HOSTS — следующая публичная строка:\n'
-printf '185.200.179.49 %s\n' "$(cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub)"
+printf '\nСверьте следующую публичную строку с server/deploy/known_hosts в репозитории:\n'
+printf '45.32.102.241 %s\n' "$(cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub)"
