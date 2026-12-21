@@ -19,6 +19,8 @@ jobs:
           node-version: '22'
       - run: npm install
       - run: npm test
+      - name: Проверить копирование сайтов между VPS
+        run: python3 -m unittest discover -s server/deploy/tests -p 'test_*.py'
 
   ssh-config:
     name: Готовность SSH-деплоя
