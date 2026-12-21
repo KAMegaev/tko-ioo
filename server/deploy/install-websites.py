@@ -278,7 +278,14 @@ class Installer:
                 self.copy_tree(f"etc/letsencrypt/live/{host}")
                 self.copy_file(f"etc/letsencrypt/renewal/{host}.conf", 0o600)
             self.copy_accounts()
-            self.live("var/www/letsencrypt/.well-known/acme-challenge").mkdir(parents=True, exist_ok=True, mode=0o755)
+            for relative in ("var/www/letsencrypt", "var/www/letsencrypt/.well-known",
+                             "var/www/letsencrypt/.well-known/acme-challenge"):
+                directory = self.live(relative)
+                directory.mkdir(parents=True, exist_ok=True)
+                directory.chmod(0o755)
+            probe = self.live("var/www/letsencrypt/.well-known/acme-challenge/megaev-migration-check")
+            probe.write_text("megaev-webroot-ok")
+            probe.chmod(0o644)
             config = self.live("etc/nginx/conf.d/megaev-sites.conf")
             config.parent.mkdir(parents=True, exist_ok=True)
             config.write_text(NGINX_CONFIG)

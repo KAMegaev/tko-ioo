@@ -113,6 +113,9 @@ class InstallTests(unittest.TestCase):
         for directory in ("opt/tko-node/bin", "opt/tko-ioo/server", "opt/tko-mno/server"):
             self.assertEqual(stat.S_IMODE((root / directory).stat().st_mode), 0o755)
         self.assertEqual(stat.S_IMODE((root / "opt/tko-ioo/.git").stat().st_mode), 0o700)
+        for directory in ("var/www/letsencrypt", "var/www/letsencrypt/.well-known", "var/www/letsencrypt/.well-known/acme-challenge"):
+            self.assertEqual(stat.S_IMODE((root / directory).stat().st_mode), 0o755)
+        self.assertEqual(stat.S_IMODE((root / "var/www/letsencrypt/.well-known/acme-challenge/megaev-migration-check").stat().st_mode), 0o644)
         for path in untouched:
             self.assertEqual((root / path).read_text(), "existing-vpn-or-ssh")
         for host in install.HOSTS:

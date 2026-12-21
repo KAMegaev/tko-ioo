@@ -41,10 +41,14 @@ for name in ("tko-ioo", "tko-mno"):
 PUBLIC_CHECK = r"""import hashlib, json, subprocess
 from pathlib import Path
 target = "45.32.102.241"
-def fetch(host, path):
+def fetch(host, path, scheme="https"):
+    port = "443" if scheme == "https" else "80"
     return subprocess.check_output(["curl", "--fail", "--silent", "--show-error", "--noproxy", "*",
-        "--connect-timeout", "10", "--max-time", "30", "--resolve", host + ":443:" + target,
-        "https://" + host + path])
+        "--connect-timeout", "10", "--max-time", "30", "--resolve", host + ":" + port + ":" + target,
+        scheme + "://" + host + path])
+for host in ("megaev.ru", "ioo.megaev.ru", "mno.megaev.ru"):
+    if fetch(host, "/.well-known/acme-challenge/megaev-migration-check", "http") != b"megaev-webroot-ok":
+        raise SystemExit("Недоступен каталог продления сертификата: " + host)
 policy = fetch("megaev.ru", "/politika-persdan")
 if policy != Path("/var/www/megaev.ru/politika-persdan.html").read_bytes():
     raise SystemExit("Страница политики на новом сервере отличается от исходной.")

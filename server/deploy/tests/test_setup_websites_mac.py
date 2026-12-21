@@ -17,6 +17,8 @@ class CoordinatorTests(unittest.TestCase):
         calls = []
         def fetch(args):
             calls.append(args)
+            if "acme-challenge" in args[-1]:
+                return b"megaev-webroot-ok"
             if args[-1].endswith("/politika-persdan"):
                 return b"fixture-policy"
             if args[-1].endswith("/healthz"):
@@ -28,17 +30,19 @@ class CoordinatorTests(unittest.TestCase):
              mock.patch("pathlib.Path.read_text", return_value="ssh-ed25519 AAAAFIXTURE comment"), \
              contextlib.redirect_stdout(output):
             exec(compile(setup.PUBLIC_CHECK, "public-check", "exec"), {})
-        self.assertEqual(len(calls), 5)
+        self.assertEqual(len(calls), 8)
         for args in calls:
             self.assertIn("--resolve", args)
-            self.assertTrue(args[args.index("--resolve") + 1].endswith(":443:45.32.102.241"))
+            self.assertTrue(args[args.index("--resolve") + 1].endswith((":443:45.32.102.241", ":80:45.32.102.241")))
             self.assertNotIn("--insecure", args)
             self.assertNotIn("-k", args)
         report = json.loads(output.getvalue())
         self.assertTrue(report["old_known_host"].startswith("185.200.179.49 ssh-ed25519 "))
 
     def test_policy_mismatch_stops_readiness_check(self):
-        with mock.patch("subprocess.check_output", return_value=b"wrong-policy"), \
+        def fetch(args):
+            return b"megaev-webroot-ok" if "acme-challenge" in args[-1] else b"wrong-policy"
+        with mock.patch("subprocess.check_output", side_effect=fetch), \
              mock.patch("pathlib.Path.read_bytes", return_value=b"original-policy"):
             with self.assertRaisesRegex(SystemExit, "отличается"):
                 exec(compile(setup.PUBLIC_CHECK, "public-check", "exec"), {})
